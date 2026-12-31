@@ -12,5 +12,6 @@ skills: [TypeScript, JavaScript, Dart, Kotlin, Swift, Go, Python, Java, "C#", C+
 links:
   github: https://github.com/manhvipro123
   scholar: https://scholar.google.com/citations?user=0Fa0aWAAAAAJ&hl
-  linkedIn: https://www.linkedin.com/in/ducmanh1810
 ---
+
+I am a full-stack software engineer and a postgraduate student in Computer Science at Ho Chi Minh City University of Technology. My current research focuses on time series forecasting, combining segmentation by important extreme points with Dynamic Time Warping and comparing the approach with deep learning models such as LSTM. I am also interested in large language models, retrieval-augmented generation, and phishing and spam detection. In industry, I have built web, mobile and AI applications, including retrieval-augmented question-answering systems, and I bring that engineering experience to my research.
