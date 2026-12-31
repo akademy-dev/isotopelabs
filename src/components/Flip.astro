@@ -5,16 +5,16 @@ import { Image } from 'astro:assets';
 import Isotope from './Isotope.astro';
 interface Props { entry: CollectionEntry<'members'>; neutrons: number; size: number; alt?: string }
 const { entry, neutrons, size, alt = '' } = Astro.props;
-const { photo, role } = entry.data;
+const { photo, role, eyes } = entry.data;
 ---
 {photo ? (
   <span class="flip">
     <span class="card">
-      <span class="side"><Isotope seed={entry.id} neutrons={neutrons} role={role} /></span>
+      <span class="side"><Isotope seed={entry.id} neutrons={neutrons} role={role} eyes={eyes} /></span>
       <span class="side photo"><Image src={photo} alt={alt} width={size} height={size} fit="cover" position="top" /></span>
     </span>
   </span>
-) : <Isotope seed={entry.id} neutrons={neutrons} role={role} />}
+) : <Isotope seed={entry.id} neutrons={neutrons} role={role} eyes={eyes} />}
 <style>
   .flip { display: block; width: 100%; aspect-ratio: 1; perspective: 900px; }
   .card { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .65s cubic-bezier(.35, 1.35, .5, 1); }
