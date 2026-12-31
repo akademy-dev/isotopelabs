@@ -29,6 +29,8 @@ const members = defineCollection({
       degrees: z.array(z.string()).default([]),
       expertise: z.array(z.string()).default([]),
       skills: z.array(z.string()).default([]),
+      /** "opposite": hai mắt của nhân vật nhìn về hai phía ngược nhau. */
+      eyes: z.enum(['together', 'opposite']).default('together'),
       order: z.number().default(100),
       links: z
         .object({

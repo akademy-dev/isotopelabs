@@ -1,7 +1,8 @@
 ---
 /**
  * Nhân vật "đồng vị" của lab, vẽ từ `seed` nên mỗi người luôn có đúng một hình.
- * Số neutron thò ra sau lưng tăng theo số công bố và bài viết.
+ * Màu, dáng, mắt, miệng, má, hoạ tiết, tay chân, đồ mang theo và quỹ đạo đều chọn theo `seed`.
+ * Đồ đội đầu theo vai trò. Số neutron thò ra sau lưng tăng theo số công bố và bài viết.
  */
 import type { Role } from '../lib/labels';
 
@@ -11,10 +12,11 @@ interface Props {
   role?: Role;
   mood?: 'happy' | 'sleepy' | 'wow';
   orbit?: boolean;
+  eyes?: 'together' | 'opposite';
   label?: string;
   class?: string;
 }
-const { seed, neutrons = 3, role, mood, orbit = true, label, class: cls } = Astro.props;
+const { seed, neutrons = 3, role, mood, orbit = true, eyes = 'together', label, class: cls } = Astro.props;
 
 let h = 2166136261;
 for (const c of seed) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
@@ -23,15 +25,26 @@ const pick = (n: number, salt: number) => {
   x ^= x >>> 13;
   return (Math.imul(x, 0xc2b2ae35) >>> 8) % n;
 };
+const oneOf = <T,>(list: readonly T[], salt: number) => list[pick(list.length, salt)];
 
-const skins = [
-  { body: '#0E43CA', shade: '#0A34A0', line: '#fff' },
-  { body: '#6C86E2', shade: '#4F6BD0', line: '#0A1E5C' },
-  { body: '#FFC93C', shade: '#F0AE12', line: '#0A1E5C' },
-  { body: '#FFFFFF', shade: '#DCE4FB', line: '#0A1E5C' },
-  { body: '#FF8A75', shade: '#F06B54', line: '#0A1E5C' },
-];
-const skin = skins[pick(skins.length, 1)];
+const ink = '#0A1E5C';
+const sun = '#FFC93C';
+const coral = '#FF7D6B';
+
+// `line` là màu nét miệng, `pal` là màu các neutron xen kẽ phía sau.
+const skin = oneOf([
+  { body: '#0E43CA', shade: '#0A34A0', line: '#fff', pal: '#6C86E2', cheek: coral },
+  { body: '#6C86E2', shade: '#4F6BD0', line: ink, pal: '#DCE4FB', cheek: coral },
+  { body: '#FFC93C', shade: '#F0AE12', line: ink, pal: '#6C86E2', cheek: coral },
+  { body: '#FFFFFF', shade: '#DCE4FB', line: ink, pal: '#6C86E2', cheek: coral },
+  { body: '#FF8A75', shade: '#F06B54', line: ink, pal: '#6C86E2', cheek: '#D6402F' },
+  { body: '#7FDDB0', shade: '#4FC48E', line: ink, pal: '#FFC93C', cheek: coral },
+  { body: '#FFB5D0', shade: '#F58CB3', line: ink, pal: '#6C86E2', cheek: '#EE5C8D' },
+  { body: '#BBA8FF', shade: '#9A82F0', line: ink, pal: '#FFC93C', cheek: '#F0609A' },
+  { body: '#A9E1FF', shade: '#74C6F2', line: ink, pal: '#FF8A75', cheek: coral },
+  { body: '#FFD9B0', shade: '#F7B97C', line: ink, pal: '#7FDDB0', cheek: coral },
+], 1);
+
 const nucleons = Math.min(9, Math.max(1, neutrons));
 const start = pick(360, 2);
 const around = Array.from({ length: nucleons }, (_, i) => {
@@ -39,20 +52,73 @@ const around = Array.from({ length: nucleons }, (_, i) => {
   const r = 44 + pick(8, 10 + i);
   return { x: 100 + Math.cos(a) * r, y: 100 + Math.sin(a) * r, r: 17 + pick(5, 30 + i) };
 });
-const other = skin.body === '#6C86E2' ? '#DCE4FB' : '#6C86E2';
+
+// Dáng người: tròn, vuông bo, quả trứng, bông xù. Tất cả vừa trong bán kính 48 quanh tâm (100, 100).
+const fluffy = (() => {
+  const n = 11;
+  const at = (i: number) => {
+    const a = (i / n) * 2 * Math.PI - Math.PI / 2;
+    return `${(100 + Math.cos(a) * 45).toFixed(1)} ${(100 + Math.sin(a) * 45).toFixed(1)}`;
+  };
+  return `M${at(0)}${Array.from({ length: n }, (_, i) => `A15 15 0 0 1 ${at(i + 1)}`).join('')}z`;
+})();
+const round = 'M100 52a48 48 0 1 1 0 96a48 48 0 1 1 0-96z';
+const shape = oneOf([
+  round,
+  round,
+  'M100 53c35 0 48 12 48 47s-13 47-48 47-48-12-48-47 13-47 48-47z',
+  'M100 51c27 0 49 27 49 54 0 26-22 43-49 43s-49-17-49-43c0-27 22-54 49-54z',
+  fluffy,
+], 6);
+
+const texture = oneOf(['plain', 'plain', 'spots', 'belly', 'dip', 'rings'] as const, 7);
+const cheeks = oneOf(['round', 'round', 'heart', 'dash', 'freckle'] as const, 8);
+const limbs = oneOf(['none', 'feet', 'feet', 'both'] as const, 9);
+const thing = oneOf(['none', 'none', 'bowtie', 'scarf', 'flask', 'lens', 'star', 'book'] as const, 20);
+const hands = limbs === 'both' || ['flask', 'lens', 'star', 'book'].includes(thing);
+
+// Mắt chấm chỉ hợp thân sáng màu; mí của mắt lim dim sẽ che mất hai mắt nhìn ngược nhau.
+const looks = (['classic', 'big', 'tall', 'lazy', 'dot'] as const).filter(
+  (l) => (l !== 'dot' || skin.line === ink) && (l !== 'lazy' || eyes !== 'opposite'),
+);
+const look = oneOf(looks, 21);
+const pupil = { classic: 5.5, big: 8, tall: 6, lazy: 5.5, dot: 8.5 }[look];
+const sparkle = look === 'big' || look === 'tall' || look === 'dot';
+const sides = [83, 117];
+
+const mouths = [
+  { d: 'M88 117q12 13 24 0' },
+  { d: 'M86 115h28q-2 17-14 17t-14-17z', fill: true, tongue: 'M92 128q8-7 16 0-3 4-8 4t-8-4z' },
+  { d: 'M90 119q10 7 20-2' },
+  { d: 'M91 116q4.5 7 9 0q4.5 7 9 0' },
+  { d: 'M89 116q11 10 22 0', tongue: 'M101 121.5h9v4a4.5 4.5 0 0 1-9 0z' },
+  { d: 'M91 115q9 16 18 0z', fill: true },
+  { d: 'M100 115a4.5 5 0 1 0 .1 0z', fill: true },
+];
+const mouth: { d: string; fill?: boolean; tongue?: string } =
+  mood === 'wow' ? { d: 'M100 113a7 8 0 1 0 .1 0z', fill: true } : mood === 'sleepy' ? { d: 'M93 119h14' } : oneOf(mouths, 5);
+
+const accent = oneOf([coral, sun, '#7FDDB0', '#BBA8FF'].filter((c) => c !== skin.body), 22);
+const hat = pick(3, 23);
+const heart = (x: number, y: number, s: number) =>
+  `M${x} ${y + 0.9 * s}C${x - 1.6 * s} ${y - 0.1 * s} ${x - 0.9 * s} ${y - 1.1 * s} ${x} ${y - 0.35 * s}C${x + 0.9 * s} ${y - 1.1 * s} ${x + 1.6 * s} ${y - 0.1 * s} ${x} ${y + 0.9 * s}z`;
+const star = (x: number, y: number, s: number) =>
+  `M${Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const r = i % 2 ? s * 0.5 : s;
+    return `${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)}`;
+  }).join('L')}z`;
+
 const tilt = -28 + pick(56, 3);
 const speed = 5 + pick(4, 4);
-const mouths = [
-  'M88 117q12 13 24 0',
-  'M86 115h28q-2 17-14 17t-14-17z',
-  'M90 119q10 7 20-2',
-  'M91 116q4.5 7 9 0q4.5 7 9 0',
-];
-const mouth = mood === 'wow' ? 'M100 113a7 8 0 1 0 .1 0z' : mood === 'sleepy' ? 'M93 119h14' : mouths[pick(mouths.length, 5)];
-const filled = mouth.endsWith('z');
-const uid = `i${(h >>> 0).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const track = 'M8 100a92 31 0 1 0 184 0a92 31 0 1 0 -184 0';
-const ink = '#0A1E5C';
+const dashed = pick(4, 24) === 0;
+// Quỹ đạo thứ hai nằm hẳn phía sau để không cắt ngang mặt.
+const tracks = [
+  { tilt, speed, fill: sun, form: oneOf(['ball', 'ball', 'star', 'heart', 'planet'] as const, 25) },
+  ...(pick(3, 26) === 0 ? [{ tilt: tilt + 62, speed: speed + 2.5, fill: accent, form: 'ball' as const }] : []),
+];
+const uid = `i${(h >>> 0).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 ---
 
 <svg
@@ -63,85 +129,154 @@ const ink = '#0A1E5C';
   aria-label={label}
   aria-hidden={label ? undefined : 'true'}
 >
-  {orbit && (
-    <defs>
-      <clipPath id={`${uid}b`}><rect x="-10" y="40" width="220" height="60" /></clipPath>
-      <clipPath id={`${uid}f`}><rect x="-10" y="100" width="220" height="60" /></clipPath>
-    </defs>
-    <g transform={`rotate(${tilt} 100 100)`} clip-path={`url(#${uid}b)`}>
-      <path d={track} fill="none" stroke={ink} stroke-width="4" />
-      <circle r="8" fill="#FFC93C" stroke={ink} stroke-width="4">
-        <animateMotion dur={`${speed}s`} repeatCount="indefinite" path={track} />
-      </circle>
+  <defs>
+    <clipPath id={`${uid}s`}><path d={shape} /></clipPath>
+    {orbit && (
+      <>
+        <clipPath id={`${uid}b`}><rect x="-10" y="40" width="220" height="60" /></clipPath>
+        <clipPath id={`${uid}f`}><rect x="-10" y="100" width="220" height="60" /></clipPath>
+      </>
+    )}
+  </defs>
+  {orbit && tracks.map((t, i) => (
+    <g transform={`rotate(${t.tilt} 100 100)`} clip-path={i ? undefined : `url(#${uid}b)`}>
+      <path d={track} fill="none" stroke={ink} stroke-width="4" stroke-dasharray={dashed ? '3 10' : undefined} stroke-linecap="round" />
+      <g fill={t.fill} stroke={ink} stroke-width="4" stroke-linejoin="round">
+        {t.form === 'planet' && <path d="M-14 4Q0-6 14-4" fill="none" />}
+        {t.form === 'star' ? <path d={star(0, 0, 12)} /> : t.form === 'heart' ? <path d={heart(0, 0, 10)} /> : <circle r="8" />}
+        <animateMotion dur={`${t.speed}s`} repeatCount="indefinite" path={track} />
+      </g>
     </g>
-  )}
+  ))}
   <g class="isotope-body">
     {around.map((n, i) => (
-      <circle cx={n.x} cy={n.y} r={n.r} fill={i % 2 ? other : skin.shade} stroke={ink} stroke-width="4.5" />
+      <circle cx={n.x} cy={n.y} r={n.r} fill={i % 2 ? skin.pal : skin.shade} stroke={ink} stroke-width="4.5" />
     ))}
-    {role === 'student' && (
+    {limbs !== 'none' && (
+      <g fill={skin.shade} stroke={ink} stroke-width="4.5"><ellipse cx="82" cy="149" rx="12" ry="8" /><ellipse cx="118" cy="149" rx="12" ry="8" /></g>
+    )}
+    {role === 'student' && hat === 0 && (
       <g stroke={ink} stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
         <path d="M100 54V34" fill="none" />
         <path d="M100 38c-4-15-17-18-26-16 1 11 11 20 26 16z" fill="#5BC98C" />
         <path d="M100 34c3-13 13-17 23-15 0 11-9 19-23 15z" fill="#8ADFAF" />
       </g>
     )}
-    {role === 'collaborator' && (
-      <g stroke={ink} stroke-width="4" stroke-linecap="round">
-        <path d="M84 56 74 30M116 56l10-26" />
-        <circle cx="73" cy="27" r="7" fill="#FFC93C" /><circle cx="127" cy="27" r="7" fill="#FFC93C" />
+    {role === 'student' && hat === 1 && (
+      <g stroke={ink} stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M100 54V32" fill="none" /><path d="M100 48c6-9 14-10 20-8-1 8-9 13-20 8z" fill="#5BC98C" />
+        {[0, 72, 144, 216, 288].map((a) => <circle cx="100" cy="13" r="6.5" fill={skin.body === '#FFB5D0' ? '#fff' : '#FFB5D0'} transform={`rotate(${a} 100 23)`} />)}
+        <circle cx="100" cy="23" r="6" fill={sun} />
       </g>
     )}
-    <circle cx="100" cy="100" r="48" fill={skin.body} stroke={ink} stroke-width="5" />
+    {role === 'student' && hat === 2 && (
+      <g stroke={ink} stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M92 54V38h16v16" fill="#fff" /><path d="M74 40c0-32 52-32 52 0z" fill="#FF7D6B" />
+        <g fill="#fff" stroke="none"><circle cx="88" cy="31" r="4" /><circle cx="104" cy="25" r="4.5" /><circle cx="115" cy="34" r="3" /></g>
+      </g>
+    )}
+    {role === 'collaborator' && (
+      <g stroke={ink} stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill={sun}>
+        <path d="M84 56 74 30M116 56l10-26" />
+        {hat === 0 && <><circle cx="73" cy="27" r="7" /><circle cx="127" cy="27" r="7" /></>}
+        {hat === 1 && <><path d={star(73, 25, 11)} /><path d={star(127, 25, 11)} /></>}
+        {hat === 2 && <><path d={heart(73, 25, 9)} fill={coral} /><path d={heart(127, 25, 9)} fill={coral} /></>}
+      </g>
+    )}
+    {!role && hat === 0 && <path d="M92 55q-10-14 2-22 0 9 7 11 0-9 9-12-2 11 1 23z" fill={skin.shade} stroke={ink} stroke-width="4" stroke-linejoin="round" />}
+    <path d={shape} fill={skin.body} stroke={ink} stroke-width="5" stroke-linejoin="round" />
+    <g clip-path={`url(#${uid}s)`}>
+      {texture === 'spots' && <g fill={skin.shade}><circle cx="62" cy="128" r="6" /><circle cx="76" cy="139" r="4" /><circle cx="138" cy="124" r="5" /><circle cx="128" cy="137" r="7" /><circle cx="139" cy="78" r="5" /><circle cx="60" cy="80" r="4" /></g>}
+      {texture === 'belly' && <circle cx="100" cy="150" r="36" fill="#fff" fill-opacity={skin.body === '#FFFFFF' ? 0 : 0.42} />}
+      {texture === 'dip' && <path d="M46 128q9-9 18 0t18 0 18 0 18 0 18 0 18 0v26H46z" fill={skin.shade} />}
+      {texture === 'rings' && <path d="M50 124q50 26 100 0M56 137q44 20 88 0" fill="none" stroke={skin.shade} stroke-width="5" />}
+      <path d={shape} fill="none" stroke={ink} stroke-width="5" stroke-linejoin="round" />
+    </g>
     <path d="M66 84a37 37 0 0 1 16-18" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" />
-    <circle cx="70" cy="112" r="6.5" fill="#FF7D6B" fill-opacity=".75" />
-    <circle cx="130" cy="112" r="6.5" fill="#FF7D6B" fill-opacity=".75" />
+    <g fill={skin.cheek} fill-opacity=".75">
+      {cheeks === 'round' && <><ellipse cx="70" cy="113" rx="7.5" ry="6" /><ellipse cx="130" cy="113" rx="7.5" ry="6" /></>}
+      {cheeks === 'heart' && <><path d={heart(70, 114, 7)} /><path d={heart(130, 114, 7)} /></>}
+      {cheeks === 'dash' && <path d="M65 116l3-7M72 117l3-7M125 117l3-7M132 117l3-7" fill="none" stroke={skin.cheek} stroke-width="3.5" stroke-linecap="round" />}
+      {cheeks === 'freckle' && <><circle cx="66" cy="111" r="2.4" /><circle cx="73" cy="113" r="2.4" /><circle cx="68" cy="117" r="2.4" /><circle cx="134" cy="111" r="2.4" /><circle cx="127" cy="113" r="2.4" /><circle cx="132" cy="117" r="2.4" /></>}
+    </g>
     {mood === 'sleepy' ? (
       <path d="M74 99q9 7 18 0M108 99q9 7 18 0" fill="none" stroke={skin.line} stroke-width="5" stroke-linecap="round" />
     ) : (
       <g class="isotope-eyes">
-        <circle cx="83" cy="96" r="12.5" fill="#fff" stroke={ink} stroke-width="4" />
-        <circle cx="117" cy="96" r="12.5" fill="#fff" stroke={ink} stroke-width="4" />
-        <g class="isotope-pupils">
-          <circle cx="83" cy="96" r="5.5" fill={ink} />
-          <circle cx="117" cy="96" r="5.5" fill={ink} />
-        </g>
+        {look !== 'dot' && sides.map((x) => (
+          <ellipse cx={x} cy="96" rx={look === 'big' ? 14.5 : look === 'tall' ? 11.5 : 12.5} ry={look === 'big' || look === 'tall' ? 14.5 : 12.5} fill="#fff" stroke={ink} stroke-width="4" />
+        ))}
+        {sides.map((x, i) => (
+          <g class:list={['isotope-pupil', i === 1 && eyes === 'opposite' && 'opposite']}>
+            <circle cx={x} cy="96" r={pupil} fill={ink} />
+            {sparkle && <><circle cx={x + 2.6} cy="93" r="2.7" fill="#fff" /><circle cx={x - 2.4} cy="99" r="1.3" fill="#fff" /></>}
+          </g>
+        ))}
+        {look === 'lazy' && sides.map((x) => <path d={`M${x - 12.5} 94a12.5 12.5 0 0 1 25 0z`} fill={skin.shade} stroke={ink} stroke-width="4" stroke-linejoin="round" />)}
       </g>
     )}
-    <path d={mouth} fill={filled ? ink : 'none'} stroke={filled ? ink : skin.line} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d={mouth.d} fill={mouth.fill ? ink : 'none'} stroke={mouth.fill ? ink : skin.line} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+    {mouth.tongue && <path d={mouth.tongue} fill="#FF8FA3" stroke={mouth.fill ? 'none' : skin.line} stroke-width="3" stroke-linejoin="round" />}
     {role === 'advisor' && (
-      <g fill="none" stroke={ink} stroke-width="5">
-        <circle cx="82" cy="96" r="17" /><circle cx="118" cy="96" r="17" /><path d="M65 93l-12-5M135 93l12-5" stroke-linecap="round" />
+      <g fill="none" stroke={ink} stroke-width="5" stroke-linejoin="round">
+        {hat === 0 && <><circle cx="82" cy="96" r="17" /><circle cx="118" cy="96" r="17" /></>}
+        {hat === 1 && <><rect x="65" y="81" width="32" height="30" rx="8" /><rect x="103" y="81" width="32" height="30" rx="8" /><path d="M97 93h6" /></>}
+        {hat === 2 && <><circle cx="82" cy="96" r="17" /><circle cx="118" cy="96" r="17" /><path d="M72 74q8-7 17-2M111 72q9-5 17 2" stroke-linecap="round" /></>}
+        <path d="M65 93l-12-5M135 93l12-5" stroke-linecap="round" />
       </g>
     )}
     {role === 'engineer' && (
       <g stroke={ink} stroke-width="5">
         <path d="M51 96c0-66 98-66 98 0" fill="none" stroke-width="8" />
-        <rect x="41" y="88" width="17" height="30" rx="8" fill="#FFC93C" /><rect x="142" y="88" width="17" height="30" rx="8" fill="#FFC93C" />
+        <rect x="41" y="88" width="17" height="30" rx="8" fill={accent} /><rect x="142" y="88" width="17" height="30" rx="8" fill={accent} />
       </g>
     )}
-    {role === 'researcher' && (
+    {role === 'researcher' && hat === 0 && (
       <g stroke={ink} stroke-width="4.5">
         <path d="M56 78q44-22 88 0" fill="none" stroke-width="9" />
-        <rect x="70" y="56" width="27" height="20" rx="10" fill="#BFE6FF" /><rect x="103" y="56" width="27" height="20" rx="10" fill="#BFE6FF" />
+        <rect x="70" y="54" width="27" height="20" rx="10" fill="#BFE6FF" /><rect x="103" y="54" width="27" height="20" rx="10" fill="#BFE6FF" />
+      </g>
+    )}
+    {role === 'researcher' && hat === 1 && (
+      <g stroke={ink} stroke-width="4.5" stroke-linejoin="round">
+        <path d="M60 72c2-42 78-42 80 0q-40-16-80 0z" fill={accent} /><path d="M100 40v24M80 44q-5 10-6 21M120 44q5 10 6 21" fill="none" stroke-width="3.5" />
+        <path d="M100 40v-9" stroke-linecap="round" /><path d="M100 30c-9-9-24-6-24 0s15 8 24 0c9 8 24 6 24 0s-15-9-24 0z" fill="#fff" />
+      </g>
+    )}
+    {role === 'researcher' && hat === 2 && (
+      <g stroke={ink} stroke-width="4.5">
+        <path d="M54 80q46-26 92 0" fill="none" stroke-width="10" /><path d="M56 79q44-24 88 0" fill="none" stroke={accent} stroke-width="4" />
+        <circle cx="100" cy="62" r="12.5" fill="#fff" /><circle cx="100" cy="62" r="6" fill={sun} stroke="none" />
       </g>
     )}
     {role === 'lead' && (
-      <path d="M72 62 66 30l19 14 15-20 15 20 19-14-6 32q-28-13-56 0z" fill="#FFC93C" stroke={ink} stroke-width="5" stroke-linejoin="round" />
+      <path d="M72 62 66 30l19 14 15-20 15 20 19-14-6 32q-28-13-56 0z" fill={sun} stroke={ink} stroke-width="5" stroke-linejoin="round" />
     )}
     {role === 'alumni' && (
       <g stroke={ink} stroke-width="4.5" stroke-linejoin="round">
         <path d="M74 50v14q26-12 52 0V50z" fill="#0E43CA" /><path d="M100 24 50 43l50 19 50-19z" fill="#0E43CA" />
-        <path d="M144 45v22" stroke-linecap="round" /><circle cx="144" cy="70" r="5" fill="#FFC93C" />
+        <path d="M144 45v22" stroke-linecap="round" /><circle cx="144" cy="70" r="5" fill={sun} />
       </g>
     )}
-  </g>
-  {orbit && (
-    <g transform={`rotate(${tilt} 100 100)`} clip-path={`url(#${uid}f)`}>
-      <path d={track} fill="none" stroke={ink} stroke-width="4" />
-      <circle r="8" fill="#FFC93C" stroke={ink} stroke-width="4">
-        <animateMotion dur={`${speed}s`} repeatCount="indefinite" path={track} />
-      </circle>
+    {!role && hat === 1 && <g fill={accent} stroke={ink} stroke-width="4" stroke-linejoin="round"><path d="M126 58l-17-9q-3 11 2 19zM126 58l14-13q7 9 5 19z" /><circle cx="126" cy="58" r="5.5" /></g>}
+    <g stroke={ink} stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      {thing === 'bowtie' && <><path d="M100 142l-17-9v18zM100 142l17-9v18z" fill={accent} /><circle cx="100" cy="142" r="5" fill={accent} /></>}
+      {thing === 'scarf' && <><path d="M118 142l6 22 13-5-8-21z" fill={accent} /><path d="M60 129q40 28 80 0l4 9q-44 30-88 0z" fill={accent} /></>}
+      {thing === 'flask' && <><path d="M151 98h12M153 98v13l-10 19q-2 6 4 6h20q6 0 4-6l-10-19V98" fill="#fff" /><path d="M148 122h18l5 9q1 3-3 3h-22q-4 0-3-3z" fill={accent} stroke="none" /><circle cx="156" cy="127" r="2" fill="#fff" stroke="none" /></>}
+      {thing === 'lens' && <><path d="M154 126l4-12" stroke-width="7" /><circle cx="163" cy="100" r="14" fill="#D9F1FF" /><path d="M156 97q3-5 8-5" fill="none" stroke="#fff" /></>}
+      {thing === 'star' && <><path d="M154 126V108" /><path d={star(154, 97, 15)} fill={sun} /></>}
+      {thing === 'book' && <><path d="M140 108q9-5 16 0 7-5 16 0v23q-9-5-16 0-7-5-16 0z" fill="#fff" /><path d="M156 108v23" /></>}
     </g>
-  )}
+    {hands && <g fill={skin.body} stroke={ink} stroke-width="4.5"><circle cx="51" cy="126" r="8" /><circle cx="150" cy="128" r="8" /></g>}
+  </g>
+  {orbit && tracks.slice(0, 1).map((t) => (
+    <g transform={`rotate(${t.tilt} 100 100)`} clip-path={`url(#${uid}f)`}>
+      <path d={track} fill="none" stroke={ink} stroke-width="4" stroke-dasharray={dashed ? '3 10' : undefined} stroke-linecap="round" />
+      <g fill={t.fill} stroke={ink} stroke-width="4" stroke-linejoin="round">
+        {t.form === 'planet' && <path d="M-14 4Q0-6 14-4" fill="none" />}
+        {t.form === 'star' ? <path d={star(0, 0, 12)} /> : t.form === 'heart' ? <path d={heart(0, 0, 10)} /> : <circle r="8" />}
+        <animateMotion dur={`${t.speed}s`} repeatCount="indefinite" path={track} />
+      </g>
+    </g>
+  ))}
 </svg>

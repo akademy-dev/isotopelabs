@@ -97,7 +97,8 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Nhân vật */
 .isotope { overflow: visible; }
-.isotope-pupils { transform: translate(var(--lx, 0), var(--ly, 0)); }
+.isotope-pupil { transform: translate(var(--lx, 0), var(--ly, 0)); }
+.isotope-pupil.opposite { transform: translate(calc(var(--lx, 0px) * -1), calc(var(--ly, 0px) * -1)); }
 .isotope-body { transform-origin: 100px 148px; }
 @media (prefers-reduced-motion: no-preference) {
   .isotope-eyes { transform-origin: 100px 96px; animation: blink 5.5s infinite; }
